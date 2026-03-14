@@ -1,0 +1,263 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Account {
+  id                 String  @id @default(cuid())
+  userId             String
+  type               String
+  provider           String
+  providerAccountId  String
+  refresh_token      String?  @db.Text
+  access_token       String?  @db.Text
+  expires_at         Int?
+  token_type         String?
+  scope              String?
+  id_token           String?  @db.Text
+  session_state      String?
+
+  user User @relation("accounts", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model User {
+  id            String    @id @default(cuid())
+  name          String?
+  email         String?   @unique
+  emailVerified DateTime?
+  image         String?
+  role          UserRole  @default(USER)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  accounts Session[]  @relation("accounts")
+  sessions Session[]
+  reviews  Review[]
+  listings Listing[]
+}
+
+enum UserRole {
+  USER
+  ADMIN
+}
+
+model Country {
+  id          String   @id @default(cuid())
+  name        String   @unique
+  slug        String   @unique
+  description String   @db.Text
+  image       String?
+  continent   String
+  featured    Boolean  @default(false)
+  visitorsCount Int @default(0)
+  
+  listings    Listing[]
+  categories  Category[]
+  ads         Advertisement[]
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([slug])
+  @@index([featured])
+}
+
+model Category {
+  id        String   @id @default(cuid())
+  name      String
+  slug      String
+  description String?
+  icon      String?
+  countryId String
+  country   Country  @relation(fields: [countryId], references: [id], onDelete: Cascade)
+
+  listings  Listing[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([countryId, slug])
+  @@index([countryId])
+}
+
+model Listing {
+  id          String   @id @default(cuid())
+  title       String
+  slug        String
+  description String   @db.Text
+  content     String   @db.Text
+  
+  countryId   String
+  country     Country  @relation(fields: [countryId], references: [id], onDelete: Cascade)
+  
+  categoryId  String
+  category    Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  
+  createdById String
+  createdBy   User     @relation(fields: [createdById], references: [id])
+  
+  images      ListingImage[]
+  videos      ListingVideo[]
+  links       ListingLink[]
+  reviews     Review[]
+  
+  featured    Boolean  @default(false)
+  published   Boolean  @default(true)
+  viewCount   Int      @default(0)
+  
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([countryId, slug])
+  @@index([countryId])
+  @@index([categoryId])
+  @@index([slug])
+  @@index([featured])
+}
+
+model ListingImage {
+  id        String   @id @default(cuid())
+  url       String
+  alt       String?
+  order     Int      @default(0)
+  listingId String
+  listing   Listing  @relation(fields: [listingId], references: [id], onDelete: Cascade)
+
+  @@index([listingId])
+}
+
+model ListingVideo {
+  id        String   @id @default(cuid())
+  youtubeId String
+  title     String?
+  order     Int      @default(0)
+  listingId String
+  listing   Listing  @relation(fields: [listingId], references: [id], onDelete: Cascade)
+
+  @@index([listingId])
+}
+
+model ListingLink {
+  id        String   @id @default(cuid())
+  title     String
+  url       String
+  type      LinkType @default(GENERAL)
+  order     Int      @default(0)
+  listingId String
+  listing   Listing  @relation(fields: [listingId], references: [id], onDelete: Cascade)
+
+  @@index([listingId])
+}
+
+enum LinkType {
+  GENERAL
+  AFFILIATE
+  BOOKING
+  WEBSITE
+}
+
+model Review {
+  id        String   @id @default(cuid())
+  rating    Int      // 1-5 stars
+  comment   String   @db.Text
+  approved  Boolean  @default(false)
+  
+  listingId String
+  listing   Listing  @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  images    ReviewImage[]
+  
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([listingId])
+  @@index([userId])
+  @@index([approved])
+}
+
+model ReviewImage {
+  id       String @id @default(cuid())
+  url      String
+  reviewId String
+  review   Review @relation(fields: [reviewId], references: [id], onDelete: Cascade)
+
+  @@index([reviewId])
+}
+
+model Advertisement {
+  id        String   @id @default(cuid())
+  title     String
+  content   String?  @db.Text
+  imageUrl  String
+  link      String
+  type      AdType   @default(BANNER)
+  active    Boolean  @default(true)
+  
+  countryId String
+  country   Country  @relation(fields: [countryId], references: [id], onDelete: Cascade)
+  
+  clicks    Int      @default(0)
+  order     Int      @default(0)
+  
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([countryId])
+  @@index([active])
+}
+
+enum AdType {
+  CAROUSEL
+  BANNER
+  SIDEBAR
+}
+
+model NewsletterSubscriber {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Analytics {
+  id          String   @id @default(cuid())
+  countryId   String?
+  listingId   String?
+  page        String
+  userAgent   String?
+  ipAddress   String?
+  referrer    String?
+  timestamp   DateTime @default(now())
+
+  @@index([countryId])
+  @@index([listingId])
+  @@index([timestamp])
+}
+
+model ContactRequest {
+  id        String   @id @default(cuid())
+  email     String
+  name      String
+  subject   String
+  message   String   @db.Text
+  read      Boolean  @default(false)
+  createdAt DateTime @default(now())
+}
